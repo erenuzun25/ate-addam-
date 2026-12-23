@@ -1,0 +1,2493 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Fireman 2 Online - Çok Oyunculu Dinamit Arena</title>
+  <meta name="description" content="Fireman 2 Online: Tablet, telefon ve bilgisayardan şifreli oda kurarak arkadaşlarınla canlı veya tek cihazda 4 kişiye kadar oynayabileceğin ücretsiz dinamit arena oyunu." />
+  <meta name="keywords" content="Fireman 2, Fireman 2 online, çok oyunculu bomba oyunu, dinamit oyunu, tablet oyunu, 4 kişilik oyun" />
+  <meta name="robots" content="index, follow" />
+  <meta name="theme-color" content="#141118" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta property="og:title" content="Fireman 2 Online - Dinamit Arena" />
+  <meta property="og:description" content="Oda kur, şifreyi paylaş, arkadaşlarınla canlı kapış ya da tek tablette 4 kişi oyna!" />
+  <meta property="og:type" content="website" />
+  <!-- Google Search Console doğrulama kodunu aşağıya yapıştırabilirsin -->
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧨</text></svg>" />
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <style>
+    :root {
+      --bg: #121016;
+      --panel: rgba(24, 21, 32, 0.94);
+      --border: rgba(255, 255, 255, 0.14);
+      --accent: #ff6b2b;
+      --accent2: #ffb347;
+      --text: #f6f4fa;
+      --muted: #a6a0b8;
+      /* 1.5 kat büyütülmüş dokunmatik kontrol boyutları (Yerel ve Online birebir aynı) */
+      --joy-size: clamp(114px, 21vmin, 166px);
+      --knob-size: calc(var(--joy-size) * 0.42);
+      --btn-size: clamp(84px, 15.5vmin, 122px);
+    }
+
+    @media (min-width: 760px) and (min-height: 520px) {
+      :root {
+        --joy-size: 162px;
+        --knob-size: 68px;
+        --btn-size: 118px;
+      }
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at center, #251b2e 0%, #110e15 100%);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      touch-action: none;
+    }
+
+    /* ---------- EKRAN KATMANLARI ---------- */
+    .overlay-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      background: radial-gradient(circle at 50% 25%, rgba(255, 107, 43, 0.18), rgba(14, 11, 20, 0.96) 65%);
+      backdrop-filter: blur(8px);
+      overflow-y: auto;
+      touch-action: pan-y;
+    }
+
+    .overlay-screen.active {
+      display: flex;
+    }
+
+    .card {
+      width: min(560px, 100%);
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 26px 24px;
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.6);
+      text-align: center;
+    }
+
+    .card.wide {
+      width: min(700px, 100%);
+    }
+
+    .logo {
+      font-size: clamp(2rem, 5vw, 3rem);
+      font-weight: 900;
+      letter-spacing: 1px;
+      margin: 0;
+      background: linear-gradient(135deg, #ffd166, #ff6b2b 55%, #ff2e63);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 4px 18px rgba(255, 107, 43, 0.35));
+    }
+
+    .subtitle {
+      margin: 6px 0 22px;
+      color: var(--muted);
+      font-size: 0.96rem;
+    }
+
+    .menu-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 13px;
+    }
+
+    .btn {
+      border: none;
+      border-radius: 16px;
+      padding: 16px 20px;
+      font-size: 1.08rem;
+      font-weight: 800;
+      color: #fff;
+      cursor: pointer;
+      transition: transform 0.12s ease, filter 0.15s ease, opacity 0.15s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    .btn:active {
+      transform: scale(0.97);
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #ff7b29, #e63946);
+      box-shadow: 0 8px 24px rgba(230, 57, 70, 0.35);
+    }
+
+    .btn-blue {
+      background: linear-gradient(135deg, #2563eb, #0ea5e9);
+      box-shadow: 0 8px 24px rgba(14, 165, 233, 0.3);
+    }
+
+    .btn-green {
+      background: linear-gradient(135deg, #16a34a, #059669);
+      box-shadow: 0 8px 24px rgba(5, 150, 105, 0.3);
+    }
+
+    .btn-ghost {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+
+    .btn-sm {
+      padding: 10px 14px;
+      font-size: 0.92rem;
+      border-radius: 12px;
+    }
+
+    .row-actions {
+      display: flex;
+      gap: 10px;
+      margin-top: 18px;
+    }
+
+    .row-actions .btn {
+      flex: 1;
+    }
+
+    .field {
+      text-align: left;
+      margin-bottom: 14px;
+    }
+
+    .field label {
+      display: block;
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .field input {
+      width: 100%;
+      padding: 14px 16px;
+      border-radius: 14px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(0, 0, 0, 0.38);
+      color: #fff;
+      font-size: 1.08rem;
+      font-weight: 700;
+      outline: none;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    .field input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(255, 107, 43, 0.25);
+    }
+
+    .status-msg {
+      min-height: 22px;
+      margin: 10px 0 0;
+      font-size: 0.92rem;
+      font-weight: 600;
+      color: #ffd166;
+    }
+
+    .status-msg.error {
+      color: #ff6b6b;
+    }
+
+    .status-msg.ok {
+      color: #4ade80;
+    }
+
+    /* ---------- OYUNCU SLOT KARTLARI ---------- */
+    .slots-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      margin: 14px 0;
+    }
+
+    @media (max-width: 520px) {
+      .slots-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .slot-card {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 12px;
+      text-align: left;
+    }
+
+    .slot-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+      font-weight: 800;
+      font-size: 0.96rem;
+    }
+
+    .dot {
+      width: 13px;
+      height: 13px;
+      border-radius: 50%;
+      display: inline-block;
+      margin-right: 7px;
+      vertical-align: -1px;
+    }
+
+    .slot-corner {
+      font-size: 0.76rem;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .pill-group {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+
+    .pill {
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(0, 0, 0, 0.3);
+      color: var(--muted);
+      border-radius: 10px;
+      padding: 8px 4px;
+      font-size: 0.84rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .pill.active {
+      background: var(--accent);
+      border-color: var(--accent2);
+      color: #fff;
+    }
+
+    .hint-box {
+      background: rgba(255, 179, 71, 0.1);
+      border: 1px solid rgba(255, 179, 71, 0.28);
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 0.84rem;
+      color: #ffe2b3;
+      line-height: 1.4;
+      margin-top: 8px;
+    }
+
+    .room-code-box {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: rgba(0, 0, 0, 0.45);
+      border: 2px dashed rgba(255, 179, 71, 0.55);
+      border-radius: 16px;
+      padding: 12px 16px;
+      margin: 10px 0 14px;
+    }
+
+    .room-code-val {
+      font-size: 1.5rem;
+      font-weight: 900;
+      letter-spacing: 2px;
+      color: #ffd166;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    /* ---------- OYUN ALANI ---------- */
+    #game-wrapper {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    #gameCanvas {
+      display: block;
+      border-radius: 14px;
+      box-shadow: 0 16px 50px rgba(0, 0, 0, 0.75);
+      border: 2px solid rgba(255, 255, 255, 0.12);
+      background: #1b1822;
+    }
+
+    /* ÜST HUD */
+    #top-hud {
+      position: fixed;
+      top: max(8px, env(safe-area-inset-top));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 25;
+      display: none;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      background: rgba(16, 14, 24, 0.84);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 999px;
+      backdrop-filter: blur(8px);
+      max-width: 96vw;
+    }
+
+    #top-hud.visible {
+      display: flex;
+    }
+
+    .hud-players {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: nowrap;
+    }
+
+    .hud-pill {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 9px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 800;
+      background: rgba(255, 255, 255, 0.08);
+      white-space: nowrap;
+    }
+
+    .hud-pill.dead {
+      opacity: 0.4;
+      text-decoration: line-through;
+    }
+
+    .hud-btn {
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(255, 255, 255, 0.1);
+      color: #fff;
+      border-radius: 999px;
+      padding: 5px 10px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    /* ---------- DOKUNMATİK KONTROLLER (1.5x BÜYÜTÜLMÜŞ) ---------- */
+    .controls-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      pointer-events: none;
+      display: none;
+    }
+
+    .controls-layer.visible {
+      display: block;
+    }
+
+    /* YEREL MOD: 4 KÖŞE */
+    .corner-panel {
+      position: fixed;
+      display: none;
+      align-items: center;
+      gap: 14px;
+      padding: 12px;
+      pointer-events: none;
+    }
+
+    #ctrl-p0 { top: max(8px, env(safe-area-inset-top)); left: max(8px, env(safe-area-inset-left)); }
+    #ctrl-p1 { top: max(8px, env(safe-area-inset-top)); right: max(8px, env(safe-area-inset-right)); flex-direction: row-reverse; }
+    #ctrl-p2 { bottom: max(10px, env(safe-area-inset-bottom)); left: max(8px, env(safe-area-inset-left)); }
+    #ctrl-p3 { bottom: max(10px, env(safe-area-inset-bottom)); right: max(8px, env(safe-area-inset-right)); flex-direction: row-reverse; }
+
+    /* ONLİNE MOD: SOL ALT DİNAMİT, SAĞ ALT JOYSTİCK */
+    #online-left-zone {
+      position: fixed;
+      bottom: max(16px, env(safe-area-inset-bottom));
+      left: max(18px, env(safe-area-inset-left));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+    }
+
+    #online-right-zone {
+      position: fixed;
+      bottom: max(16px, env(safe-area-inset-bottom));
+      right: max(18px, env(safe-area-inset-right));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+    }
+
+    .joy-base {
+      width: var(--joy-size);
+      height: var(--joy-size);
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(255, 255, 255, 0.14), rgba(15, 14, 22, 0.62));
+      border: 3px solid var(--ctrl-color, rgba(255, 255, 255, 0.45));
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.5), inset 0 0 22px rgba(0, 0, 0, 0.45);
+      position: relative;
+      pointer-events: auto;
+      touch-action: none;
+      backdrop-filter: blur(4px);
+    }
+
+    .joy-knob {
+      width: var(--knob-size);
+      height: var(--knob-size);
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, #ffffff, var(--ctrl-color, #ff6b2b) 70%);
+      border: 2px solid rgba(255, 255, 255, 0.75);
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.55);
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+    }
+
+    .bomb-btn {
+      width: var(--btn-size);
+      height: var(--btn-size);
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, #ff8c42, var(--ctrl-color, #e63946) 72%);
+      border: 3px solid rgba(255, 255, 255, 0.72);
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55), inset 0 4px 10px rgba(255, 255, 255, 0.25);
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      pointer-events: auto;
+      touch-action: none;
+      cursor: pointer;
+      position: relative;
+      transition: transform 0.08s ease;
+    }
+
+    .bomb-btn:active, .bomb-btn.pressed {
+      transform: scale(0.9);
+      filter: brightness(1.15);
+    }
+
+    .bomb-icon {
+      font-size: calc(var(--btn-size) * 0.42);
+      line-height: 1;
+    }
+
+    .bomb-count {
+      font-size: calc(var(--btn-size) * 0.21);
+      font-weight: 900;
+      margin-top: 2px;
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.8);
+    }
+
+    /* OYUN İÇİ MODAL (Canlı oyuncu/bot değiştirme & Tur Sonu) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: rgba(10, 8, 15, 0.78);
+      backdrop-filter: blur(6px);
+    }
+
+    .modal-backdrop.active {
+      display: flex;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 1. ANA MENÜ -->
+  <div id="screen-menu" class="overlay-screen active">
+    <div class="card">
+      <h1 class="logo">🧨 FIREMAN 2</h1>
+      <p class="subtitle">Canlı Çok Oyunculu &amp; Tablet Dinamit Arenası</p>
+      <div class="menu-stack">
+        <button class="btn btn-primary" id="btn-go-host">🏠 1. Oda Kur</button>
+        <button class="btn btn-blue" id="btn-go-join">🔑 2. Odaya Dahil Ol</button>
+        <button class="btn btn-green" id="btn-go-local">🎮 3. Yapayalnız Oyna</button>
+      </div>
+      <div class="hint-box" style="margin-top:18px;">
+        <strong>Canlı Oda:</strong> Dinamit sol altta, joystick sağ altta.<br />
+        <strong>Yapayalnız / Tek Tablet:</strong> 4 köşe kontrollü. Bot veya Yok seçilen oyuncuların tuşları otomatik gizlenir.
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. ODA KUR EKRANI -->
+  <div id="screen-host-setup" class="overlay-screen">
+    <div class="card">
+      <h2 style="margin:0 0 6px;">🏠 Canlı Oda Kur</h2>
+      <p class="subtitle" style="margin-bottom:18px;">Oda şifreni belirle ve arkadaşlarına gönder</p>
+      <div class="field">
+        <label for="host-name-input">Takma Adın</label>
+        <input id="host-name-input" type="text" maxlength="14" value="Kurucu" placeholder="Adını yaz..." />
+      </div>
+      <div class="field">
+        <label for="host-pass-input">Oda Şifresi</label>
+        <input id="host-pass-input" type="text" maxlength="16" placeholder="Örn: 2525 veya ERZURUM" />
+      </div>
+      <div id="host-setup-status" class="status-msg"></div>
+      <div class="row-actions">
+        <button class="btn btn-ghost" data-back="menu">← Geri</button>
+        <button class="btn btn-primary" id="btn-create-room">Odayı Aç</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. ODAYA DAHİL OL EKRANI -->
+  <div id="screen-join-setup" class="overlay-screen">
+    <div class="card">
+      <h2 style="margin:0 0 6px;">🔑 Odaya Dahil Ol</h2>
+      <p class="subtitle" style="margin-bottom:18px;">Kurucunun belirlediği oda şifresini gir</p>
+      <div class="field">
+        <label for="join-name-input">Takma Adın</label>
+        <input id="join-name-input" type="text" maxlength="14" value="Oyuncu" placeholder="Adını yaz..." />
+      </div>
+      <div class="field">
+        <label for="join-pass-input">Oda Şifresi</label>
+        <input id="join-pass-input" type="text" maxlength="16" placeholder="Oda şifresini yaz..." />
+      </div>
+      <div id="join-setup-status" class="status-msg"></div>
+      <div class="row-actions">
+        <button class="btn btn-ghost" data-back="menu">← Geri</button>
+        <button class="btn btn-blue" id="btn-join-room">Odaya Bağlan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. ONLİNE LOBİ EKRANI -->
+  <div id="screen-online-lobby" class="overlay-screen">
+    <div class="card wide">
+      <h2 id="lobby-title" style="margin:0 0 4px;">🔥 Canlı Oda Lobisi</h2>
+      <p id="lobby-subtitle" class="subtitle" style="margin-bottom:10px;">Oyuncular bekleniyor...</p>
+
+      <div class="room-code-box">
+        <div style="text-align:left;">
+          <div style="font-size:0.78rem;color:var(--muted);font-weight:700;">ODA ŞİFRESİ</div>
+          <div id="lobby-room-pass" class="room-code-val">----</div>
+        </div>
+        <button class="btn btn-ghost btn-sm" id="btn-copy-pass">📋 Kopyala</button>
+      </div>
+
+      <div id="online-slots-container" class="slots-grid"></div>
+      <div id="lobby-status" class="status-msg"></div>
+
+      <div class="row-actions">
+        <button class="btn btn-ghost" id="btn-leave-online">Odadan Çık</button>
+        <button class="btn btn-primary" id="btn-start-online" style="display:none;">🚀 Oyunu Başlat</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 5. YAPAYALNIZ OYNA (YEREL KURULUM) -->
+  <div id="screen-local-setup" class="overlay-screen">
+    <div class="card wide">
+      <h2 style="margin:0 0 4px;">🎮 Yapayalnız / Tek Tablet Modu</h2>
+      <p class="subtitle" style="margin-bottom:10px;">Oyuncuları ve botları ayarla</p>
+
+      <div id="local-slots-container" class="slots-grid"></div>
+
+      <div class="hint-box">
+        Yalnızca <strong>Oyuncu</strong> seçili köşelerin joystick ve dinamit tuşları ekranda görünür. <strong>Bot</strong> veya <strong>Yok</strong> seçilenlerin kontrolleri kaldırılır; sonradan tekrar <strong>Oyuncu</strong> seçtiğinde geri gelir.
+      </div>
+
+      <div class="row-actions">
+        <button class="btn btn-ghost" data-back="menu">← Geri</button>
+        <button class="btn btn-green" id="btn-start-local">🔥 Oyuna Başla</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- OYUN CANVAS -->
+  <div id="game-wrapper">
+    <canvas id="gameCanvas" width="960" height="704"></canvas>
+  </div>
+
+  <!-- ÜST BİLGİ ÇUBUĞU -->
+  <div id="top-hud">
+    <div id="hud-players" class="hud-players"></div>
+    <button class="hud-btn" id="btn-hud-players" style="display:none;">👥 Oyuncular</button>
+    <button class="hud-btn" id="btn-hud-sound">🔊</button>
+    <button class="hud-btn" id="btn-hud-exit">🏠</button>
+  </div>
+
+  <!-- YEREL MOD 4 KÖŞE KONTROLLERİ -->
+  <div id="local-controls" class="controls-layer">
+    <!-- P0: Sol Üst (Kırmızı) -->
+    <div id="ctrl-p0" class="corner-panel" style="--ctrl-color:#ff4757;">
+      <div class="joy-base" data-local-joy="0"><div class="joy-knob"></div></div>
+      <button class="bomb-btn" data-local-bomb="0">
+        <span class="bomb-icon">🧨</span>
+        <span class="bomb-count" id="local-ammo-0">5</span>
+      </button>
+    </div>
+    <!-- P1: Sağ Üst (Mavi) -->
+    <div id="ctrl-p1" class="corner-panel" style="--ctrl-color:#1e90ff;">
+      <div class="joy-base" data-local-joy="1"><div class="joy-knob"></div></div>
+      <button class="bomb-btn" data-local-bomb="1">
+        <span class="bomb-icon">🧨</span>
+        <span class="bomb-count" id="local-ammo-1">5</span>
+      </button>
+    </div>
+    <!-- P2: Sol Alt (Yeşil) -->
+    <div id="ctrl-p2" class="corner-panel" style="--ctrl-color:#2ed573;">
+      <div class="joy-base" data-local-joy="2"><div class="joy-knob"></div></div>
+      <button class="bomb-btn" data-local-bomb="2">
+        <span class="bomb-icon">🧨</span>
+        <span class="bomb-count" id="local-ammo-2">5</span>
+      </button>
+    </div>
+    <!-- P3: Sağ Alt (Sarı) -->
+    <div id="ctrl-p3" class="corner-panel" style="--ctrl-color:#ffa502;">
+      <div class="joy-base" data-local-joy="3"><div class="joy-knob"></div></div>
+      <button class="bomb-btn" data-local-bomb="3">
+        <span class="bomb-icon">🧨</span>
+        <span class="bomb-count" id="local-ammo-3">5</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- ONLİNE MOD KONTROLLERİ: SOL ALT DİNAMİT, SAĞ ALT JOYSTİCK -->
+  <div id="online-controls" class="controls-layer">
+    <div id="online-left-zone">
+      <button class="bomb-btn" id="online-bomb-btn">
+        <span class="bomb-icon">🧨</span>
+        <span class="bomb-count" id="online-ammo-count">5</span>
+      </button>
+    </div>
+    <div id="online-right-zone">
+      <div class="joy-base" id="online-joystick">
+        <div class="joy-knob"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- OYUN İÇİ YEREL OYUNCU/BOT DEĞİŞTİRME MODALI -->
+  <div id="modal-live-slots" class="modal-backdrop">
+    <div class="card wide">
+      <h2 style="margin:0 0 6px;">👥 Oyuncu / Bot Ayarları</h2>
+      <p class="subtitle" style="margin-bottom:10px;">Değişiklikler köşe kontrollerini anında günceller</p>
+      <div id="live-slots-container" class="slots-grid"></div>
+      <div class="row-actions">
+        <button class="btn btn-primary" id="btn-close-live-slots">Devam Et</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TUR SONU MODALI -->
+  <div id="modal-round-over" class="modal-backdrop">
+    <div class="card">
+      <div id="winner-emoji" style="font-size:3.2rem;margin-bottom:6px;">🏆</div>
+      <h2 id="winner-title" style="margin:0 0 6px;">Tur Bitti!</h2>
+      <p id="winner-sub" class="subtitle" style="margin-bottom:18px;"></p>
+      <div class="row-actions">
+        <button class="btn btn-ghost" id="btn-over-menu">Ana Menü</button>
+        <button class="btn btn-primary" id="btn-over-rematch">🔄 Tekrar Oyna</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+  (() => {
+    'use strict';
+
+    /* =========================================================
+       SABİTLER VE TEMEL YAPILANDIRMA
+    ========================================================= */
+    const COLS = 15;
+    const ROWS = 11;
+    const TILE = 64;
+    const CANVAS_W = COLS * TILE; // 960
+    const CANVAS_H = ROWS * TILE; // 704
+
+    const PLAYER_META = [
+      { id: 0, label: 'Oyuncu 1', corner: 'Sol Üst', color: '#ff4757', dark: '#a81c28', spawnC: 1, spawnR: 1 },
+      { id: 1, label: 'Oyuncu 2', corner: 'Sağ Üst', color: '#1e90ff', dark: '#0f4c99', spawnC: COLS - 2, spawnR: 1 },
+      { id: 2, label: 'Oyuncu 3', corner: 'Sol Alt', color: '#2ed573', dark: '#147a3f', spawnC: 1, spawnR: ROWS - 2 },
+      { id: 3, label: 'Oyuncu 4', corner: 'Sağ Alt', color: '#ffa502', dark: '#a86400', spawnC: COLS - 2, spawnR: ROWS - 2 }
+    ];
+
+    const PEER_CONFIG = {
+      debug: 0,
+      config: {
+        iceServers: [
+          { urls: 'stun:stun.l.google.com:19302' },
+          { urls: 'stun:stun1.l.google.com:19302' },
+          { urls: 'stun:stun2.l.google.com:19302' }
+        ]
+      }
+    };
+
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    /* =========================================================
+       SES MOTORU (WEB AUDIO API - HARİCİ DOSYA YOK)
+    ========================================================= */
+    let soundEnabled = true;
+    let audioCtx = null;
+
+    function ensureAudio() {
+      if (!soundEnabled) return null;
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+      return audioCtx;
+    }
+
+    function playSound(type) {
+      const ac = ensureAudio();
+      if (!ac) return;
+      const now = ac.currentTime;
+
+      if (type === 'drop') {
+        const osc = ac.createOscillator();
+        const gain = ac.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(220, now);
+        osc.frequency.exponentialRampToValueAtTime(95, now + 0.11);
+        gain.gain.setValueAtTime(0.18, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+        osc.connect(gain); gain.connect(ac.destination);
+        osc.start(now); osc.stop(now + 0.13);
+      } else if (type === 'boom') {
+        const bufferSize = ac.sampleRate * 0.34;
+        const buffer = ac.createBuffer(1, bufferSize, ac.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+          data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / bufferSize, 1.8);
+        }
+        const noise = ac.createBufferSource();
+        noise.buffer = buffer;
+        const filter = ac.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(520, now);
+        filter.frequency.exponentialRampToValueAtTime(80, now + 0.34);
+        const gain = ac.createGain();
+        gain.gain.setValueAtTime(0.32, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
+        noise.connect(filter); filter.connect(gain); gain.connect(ac.destination);
+        noise.start(now);
+      } else if (type === 'pickup') {
+        const osc = ac.createOscillator();
+        const gain = ac.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(520, now);
+        osc.frequency.setValueAtTime(760, now + 0.06);
+        gain.gain.setValueAtTime(0.16, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+        osc.connect(gain); gain.connect(ac.destination);
+        osc.start(now); osc.stop(now + 0.19);
+      } else if (type === 'die') {
+        const osc = ac.createOscillator();
+        const gain = ac.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(300, now);
+        osc.frequency.exponentialRampToValueAtTime(60, now + 0.35);
+        gain.gain.setValueAtTime(0.2, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+        osc.connect(gain); gain.connect(ac.destination);
+        osc.start(now); osc.stop(now + 0.37);
+      } else if (type === 'win') {
+        [523, 659, 784, 1046].forEach((freq, idx) => {
+          const osc = ac.createOscillator();
+          const gain = ac.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.09);
+          gain.gain.setValueAtTime(0.16, now + idx * 0.09);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.09 + 0.22);
+          osc.connect(gain); gain.connect(ac.destination);
+          osc.start(now + idx * 0.09); osc.stop(now + idx * 0.09 + 0.24);
+        });
+      }
+    }
+
+    /* =========================================================
+       DURUM DEĞİŞKENLERİ
+    ========================================================= */
+    let mode = 'menu'; // 'menu' | 'local' | 'online-host' | 'online-guest'
+    let inMatch = false;
+    let paused = false;
+    let roundOver = false;
+    let winnerText = '';
+    let winnerSub = '';
+
+    // Yerel mod varsayılanları: P1 Oyuncu, P2 Bot, P3 Bot, P4 Yok
+    const localSlotConfig = ['human', 'bot', 'bot', 'none'];
+
+    // Çevrimiçi mod değişkenleri
+    let peer = null;
+    let hostConn = null; // Guest -> Host bağlantısı
+    let guestConns = {}; // Host -> { slotId: conn }
+    let myOnlineSlot = 0;
+    let currentRoomPass = '';
+    let onlineLobby = [
+      { id: 0, type: 'human', name: 'Kurucu', connected: true },
+      { id: 1, type: 'waiting', name: 'Bekleniyor...', connected: false },
+      { id: 2, type: 'waiting', name: 'Bekleniyor...', connected: false },
+      { id: 3, type: 'waiting', name: 'Bekleniyor...', connected: false }
+    ];
+
+    // Girdiler
+    const localInputs = [
+      { x: 0, y: 0, bomb: false },
+      { x: 0, y: 0, bomb: false },
+      { x: 0, y: 0, bomb: false },
+      { x: 0, y: 0, bomb: false }
+    ];
+    const remoteInputs = [
+      { x: 0, y: 0, bomb: false },
+      { x: 0, y: 0, bomb: false },
+      { x: 0, y: 0, bomb: false },
+      { x: 0, y: 0, bomb: false }
+    ];
+    const myOnlineInput = { x: 0, y: 0, bomb: false };
+
+    // Klavye desteği (Bilgisayar testi ve hibrit kullanım için)
+    const keysDown = new Set();
+
+    // Oyun dünyası
+    let grid = [];
+    let players = [];
+    let bombs = [];
+    let flames = [];
+    let pickups = [];
+    let particles = [];
+    let nextBombId = 1;
+    let nextPickupId = 1;
+    let ammoDropTimer = 0;
+    let netSyncTimer = 0;
+    let guestSendTimer = 0;
+    let lastFrameTime = performance.now();
+
+    // Misafir ses/efekt karşılaştırması için önbellek
+    let prevGuestBombIds = new Set();
+    let prevGuestAlive = [true, true, true, true];
+    let prevGuestPickupCount = 0;
+
+    /* =========================================================
+       EKRAN VE BOYUTLANDIRMA YÖNETİMİ
+    ========================================================= */
+    function showScreen(screenId) {
+      document.querySelectorAll('.overlay-screen').forEach(el => el.classList.remove('active'));
+      if (screenId) {
+        document.getElementById(screenId).classList.add('active');
+      }
+    }
+
+    function fitCanvas() {
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const padTop = inMatch ? 54 : 16;
+      const padBottom = inMatch ? 14 : 16;
+      const padSide = 16;
+      const availW = Math.max(240, vw - padSide * 2);
+      const availH = Math.max(200, vh - padTop - padBottom);
+      const aspect = CANVAS_W / CANVAS_H;
+
+      let drawW = availW;
+      let drawH = drawW / aspect;
+      if (drawH > availH) {
+        drawH = availH;
+        drawW = drawH * aspect;
+      }
+      canvas.style.width = Math.floor(drawW) + 'px';
+      canvas.style.height = Math.floor(drawH) + 'px';
+      canvas.style.marginTop = inMatch ? '36px' : '0px';
+    }
+    window.addEventListener('resize', fitCanvas);
+    fitCanvas();
+
+    /* =========================================================
+       KONTROL GÖRÜNÜRLÜĞÜ (BOT / YOK GİZLEME)
+    ========================================================= */
+    function updateControlsVisibility() {
+      const localLayer = document.getElementById('local-controls');
+      const onlineLayer = document.getElementById('online-controls');
+      const hudPlayersBtn = document.getElementById('btn-hud-players');
+
+      if (!inMatch) {
+        localLayer.classList.remove('visible');
+        onlineLayer.classList.remove('visible');
+        document.getElementById('top-hud').classList.remove('visible');
+        return;
+      }
+
+      document.getElementById('top-hud').classList.add('visible');
+
+      if (mode === 'local') {
+        onlineLayer.classList.remove('visible');
+        localLayer.classList.add('visible');
+        hudPlayersBtn.style.display = 'inline-block';
+
+        for (let i = 0; i < 4; i++) {
+          const panel = document.getElementById('ctrl-p' + i);
+          const isHuman = players[i] && players[i].type === 'human';
+          panel.style.display = isHuman ? 'flex' : 'none';
+          if (!isHuman) {
+            localInputs[i].x = 0;
+            localInputs[i].y = 0;
+            localInputs[i].bomb = false;
+          }
+        }
+      } else {
+        localLayer.classList.remove('visible');
+        onlineLayer.classList.add('visible');
+        hudPlayersBtn.style.display = 'none';
+
+        const meta = PLAYER_META[myOnlineSlot] || PLAYER_META[0];
+        document.getElementById('online-left-zone').style.setProperty('--ctrl-color', meta.color);
+        document.getElementById('online-right-zone').style.setProperty('--ctrl-color', meta.color);
+      }
+    }
+
+    /* =========================================================
+       YEREL KURULUM VE CANLI SLOT ARAYÜZÜ
+    ========================================================= */
+    function renderLocalSlots(containerId, isLive) {
+      const container = document.getElementById(containerId);
+      container.innerHTML = '';
+
+      PLAYER_META.forEach((m, idx) => {
+        const cur = isLive ? players[idx].type : localSlotConfig[idx];
+        const card = document.createElement('div');
+        card.className = 'slot-card';
+        card.innerHTML = `
+          <div class="slot-header">
+            <span><span class="dot" style="background:${m.color}"></span>${m.label}</span>
+            <span class="slot-corner">${m.corner}</span>
+          </div>
+          <div class="pill-group">
+            <button class="pill ${cur === 'human' ? 'active' : ''}" data-slot="${idx}" data-val="human">Oyuncu</button>
+            <button class="pill ${cur === 'bot' ? 'active' : ''}" data-slot="${idx}" data-val="bot">Bot</button>
+            <button class="pill ${cur === 'none' ? 'active' : ''}" data-slot="${idx}" data-val="none">Yok</button>
+          </div>
+        `;
+        container.appendChild(card);
+      });
+
+      container.querySelectorAll('.pill').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const idx = Number(btn.dataset.slot);
+          const val = btn.dataset.val;
+          localSlotConfig[idx] = val;
+
+          if (isLive && players[idx]) {
+            const prevType = players[idx].type;
+            players[idx].type = val;
+            if (val === 'none') {
+              players[idx].alive = false;
+            } else if (prevType === 'none' && !roundOver) {
+              // Sonradan tekrar Oyuncu/Bot seçilirse köşesinde canlandır
+              players[idx].alive = true;
+              players[idx].x = PLAYER_META[idx].spawnC * TILE + TILE / 2;
+              players[idx].y = PLAYER_META[idx].spawnR * TILE + TILE / 2;
+              players[idx].ammo = Math.max(players[idx].ammo, 5);
+            }
+            updateControlsVisibility();
+            updateHud();
+            renderLocalSlots(containerId, true);
+          } else {
+            renderLocalSlots(containerId, false);
+          }
+        });
+      });
+    }
+
+    /* =========================================================
+       ONLİNE LOBİ ARAYÜZÜ VE PEERJS AĞ MOTORU
+    ========================================================= */
+    function encodeRoomPass(raw) {
+      const clean = raw.trim().toLowerCase();
+      let hex = '';
+      for (let i = 0; i < clean.length; i++) {
+        hex += clean.charCodeAt(i).toString(16).padStart(4, '0');
+      }
+      return 'fm2-live-room-' + hex;
+    }
+
+    function generateRandomPass() {
+      return String(Math.floor(1000 + Math.random() * 9000));
+    }
+
+    function destroyPeer() {
+      Object.values(guestConns).forEach(c => { try { c.close(); } catch {} });
+      guestConns = {};
+      if (hostConn) { try { hostConn.close(); } catch {} hostConn = null; }
+      if (peer) { try { peer.destroy(); } catch {} peer = null; }
+    }
+
+    function renderOnlineLobby() {
+      const container = document.getElementById('online-slots-container');
+      container.innerHTML = '';
+      const isHost = (mode === 'online-host');
+
+      document.getElementById('lobby-room-pass').textContent = currentRoomPass;
+      document.getElementById('btn-start-online').style.display = isHost ? 'flex' : 'none';
+      document.getElementById('lobby-subtitle').textContent = isHost
+        ? 'Arkadaşların şifreyi girerek katılabilir. Boş yerlere Bot da ekleyebilirsin.'
+        : 'Odaya bağlandın! Kurucunun oyunu başlatması bekleniyor...';
+
+      let activeCount = 0;
+      onlineLobby.forEach((slot, idx) => {
+        const m = PLAYER_META[idx];
+        if (slot.type === 'human' || slot.type === 'bot') activeCount++;
+
+        const card = document.createElement('div');
+        card.className = 'slot-card';
+
+        let bodyHtml = '';
+        if (idx === 0) {
+          bodyHtml = `<div style="font-size:0.88rem;color:#4ade80;font-weight:700;">👑 ${escapeHtml(slot.name)} (Kurucu)</div>`;
+        } else if (slot.connected && slot.type === 'human') {
+          bodyHtml = `<div style="font-size:0.88rem;color:#4ade80;font-weight:700;">✅ ${escapeHtml(slot.name)} (Bağlandı)</div>`;
+        } else if (isHost) {
+          bodyHtml = `
+            <div class="pill-group">
+              <button class="pill ${slot.type === 'waiting' ? 'active' : ''}" data-oslot="${idx}" data-oval="waiting">Bekle</button>
+              <button class="pill ${slot.type === 'bot' ? 'active' : ''}" data-oslot="${idx}" data-oval="bot">Bot</button>
+              <button class="pill ${slot.type === 'none' ? 'active' : ''}" data-oslot="${idx}" data-oval="none">Kapalı</button>
+            </div>
+          `;
+        } else {
+          const txt = slot.type === 'bot' ? '🤖 Bot' : (slot.type === 'none' ? '⛔ Kapalı' : '⏳ Oyuncu bekleniyor...');
+          bodyHtml = `<div style="font-size:0.86rem;color:var(--muted);font-weight:700;">${txt}</div>`;
+        }
+
+        const isMeTag = (idx === myOnlineSlot) ? ' (SEN)' : '';
+        card.innerHTML = `
+          <div class="slot-header">
+            <span><span class="dot" style="background:${m.color}"></span>${m.label}${isMeTag}</span>
+            <span class="slot-corner">${m.corner}</span>
+          </div>
+          ${bodyHtml}
+        `;
+        container.appendChild(card);
+      });
+
+      if (isHost) {
+        container.querySelectorAll('.pill').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const idx = Number(btn.dataset.oslot);
+            const val = btn.dataset.oval;
+            if (onlineLobby[idx].connected) return;
+            onlineLobby[idx].type = val;
+            onlineLobby[idx].name = val === 'bot' ? 'Bot ' + (idx + 1) : (val === 'none' ? 'Kapalı' : 'Bekleniyor...');
+            renderOnlineLobby();
+            broadcastLobby();
+          });
+        });
+        document.getElementById('btn-start-online').disabled = (activeCount < 2);
+      }
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, ch => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[ch]));
+    }
+
+    function broadcastToGuests(payload) {
+      Object.values(guestConns).forEach(conn => {
+        if (conn && conn.open) {
+          try { conn.send(payload); } catch {}
+        }
+      });
+    }
+
+    function broadcastLobby() {
+      broadcastToGuests({ t: 'lobby', lobby: onlineLobby });
+    }
+
+    function startHostingRoom() {
+      const statusEl = document.getElementById('host-setup-status');
+      const pass = document.getElementById('host-pass-input').value.trim();
+      const name = document.getElementById('host-name-input').value.trim() || 'Kurucu';
+
+      if (!pass) {
+        statusEl.className = 'status-msg error';
+        statusEl.textContent = 'Lütfen bir oda şifresi belirle.';
+        return;
+      }
+      if (typeof Peer === 'undefined') {
+        statusEl.className = 'status-msg error';
+        statusEl.textContent = 'İnternet bağlantısı veya canlı oda kütüphanesi yüklenemedi.';
+        return;
+      }
+
+      destroyPeer();
+      statusEl.className = 'status-msg';
+      statusEl.textContent = 'Canlı oda açılıyor...';
+      document.getElementById('btn-create-room').disabled = true;
+
+      const peerId = encodeRoomPass(pass);
+      peer = new Peer(peerId, PEER_CONFIG);
+
+      peer.on('open', () => {
+        mode = 'online-host';
+        myOnlineSlot = 0;
+        currentRoomPass = pass;
+        onlineLobby = [
+          { id: 0, type: 'human', name, connected: true },
+          { id: 1, type: 'waiting', name: 'Bekleniyor...', connected: false },
+          { id: 2, type: 'waiting', name: 'Bekleniyor...', connected: false },
+          { id: 3, type: 'waiting', name: 'Bekleniyor...', connected: false }
+        ];
+        document.getElementById('btn-create-room').disabled = false;
+        statusEl.textContent = '';
+        showScreen('screen-online-lobby');
+        renderOnlineLobby();
+      });
+
+      peer.on('connection', (conn) => {
+        conn.on('data', (msg) => {
+          if (!msg || typeof msg !== 'object') return;
+          if (msg.t === 'join') {
+            if (inMatch) {
+              conn.send({ t: 'reject', reason: 'Bu odada maç zaten başladı!' });
+              setTimeout(() => conn.close(), 200);
+              return;
+            }
+            const freeSlot = onlineLobby.find(s => s.id > 0 && !s.connected && s.type === 'waiting');
+            if (!freeSlot) {
+              conn.send({ t: 'reject', reason: 'Oda dolu veya yeni oyuncuya kapalı!' });
+              setTimeout(() => conn.close(), 200);
+              return;
+            }
+            freeSlot.type = 'human';
+            freeSlot.connected = true;
+            freeSlot.name = (msg.name || ('Oyuncu ' + (freeSlot.id + 1))).slice(0, 14);
+            guestConns[freeSlot.id] = conn;
+            conn._slotId = freeSlot.id;
+
+            conn.send({ t: 'welcome', slot: freeSlot.id, pass: currentRoomPass, lobby: onlineLobby });
+            broadcastLobby();
+            renderOnlineLobby();
+          } else if (msg.t === 'input' && typeof conn._slotId === 'number') {
+            const sid = conn._slotId;
+            remoteInputs[sid].x = Number(msg.x) || 0;
+            remoteInputs[sid].y = Number(msg.y) || 0;
+            if (msg.bomb) remoteInputs[sid].bomb = true;
+          }
+        });
+
+        conn.on('close', () => {
+          const sid = conn._slotId;
+          if (typeof sid === 'number' && guestConns[sid] === conn) {
+            delete guestConns[sid];
+            if (inMatch && players[sid]) {
+              // Maç ortasında düşerse bot devralır, oyun bozulmaz
+              players[sid].type = 'bot';
+              players[sid].name = players[sid].name + ' (Bot)';
+            } else {
+              onlineLobby[sid] = { id: sid, type: 'waiting', name: 'Bekleniyor...', connected: false };
+              renderOnlineLobby();
+              broadcastLobby();
+            }
+          }
+        });
+      });
+
+      peer.on('error', (err) => {
+        document.getElementById('btn-create-room').disabled = false;
+        statusEl.className = 'status-msg error';
+        if (err.type === 'unavailable-id') {
+          statusEl.textContent = 'Bu oda şifresi şu an başka biri tarafından kullanılıyor. Farklı bir şifre dene.';
+        } else {
+          statusEl.textContent = 'Bağlantı hatası: ' + (err.message || err.type);
+        }
+      });
+    }
+
+    function joinExistingRoom() {
+      const statusEl = document.getElementById('join-setup-status');
+      const pass = document.getElementById('join-pass-input').value.trim();
+      const name = document.getElementById('join-name-input').value.trim() || 'Oyuncu';
+
+      if (!pass) {
+        statusEl.className = 'status-msg error';
+        statusEl.textContent = 'Lütfen oda şifresini gir.';
+        return;
+      }
+      if (typeof Peer === 'undefined') {
+        statusEl.className = 'status-msg error';
+        statusEl.textContent = 'İnternet bağlantısı veya canlı oda kütüphanesi yüklenemedi.';
+        return;
+      }
+
+      destroyPeer();
+      statusEl.className = 'status-msg';
+      statusEl.textContent = 'Odaya bağlanılıyor...';
+      document.getElementById('btn-join-room').disabled = true;
+
+      peer = new Peer(undefined, PEER_CONFIG);
+
+      let connectTimeout = setTimeout(() => {
+        if (!hostConn || !hostConn.open) {
+          document.getElementById('btn-join-room').disabled = false;
+          statusEl.className = 'status-msg error';
+          statusEl.textContent = 'Oda bulunamadı. Şifreyi kontrol edip tekrar dene.';
+          destroyPeer();
+        }
+      }, 9000);
+
+      peer.on('open', () => {
+        const targetId = encodeRoomPass(pass);
+        hostConn = peer.connect(targetId, { reliable: true });
+
+        hostConn.on('open', () => {
+          hostConn.send({ t: 'join', name });
+        });
+
+        hostConn.on('data', (msg) => {
+          if (!msg || typeof msg !== 'object') return;
+          if (msg.t === 'welcome') {
+            clearTimeout(connectTimeout);
+            mode = 'online-guest';
+            myOnlineSlot = msg.slot;
+            currentRoomPass = msg.pass || pass;
+            onlineLobby = msg.lobby;
+            document.getElementById('btn-join-room').disabled = false;
+            statusEl.textContent = '';
+            showScreen('screen-online-lobby');
+            renderOnlineLobby();
+          } else if (msg.t === 'reject') {
+            clearTimeout(connectTimeout);
+            document.getElementById('btn-join-room').disabled = false;
+            statusEl.className = 'status-msg error';
+            statusEl.textContent = msg.reason || 'Odaya girilemedi.';
+            destroyPeer();
+          } else if (msg.t === 'lobby') {
+            onlineLobby = msg.lobby;
+            if (!inMatch) renderOnlineLobby();
+          } else if (msg.t === 'start') {
+            inMatch = true;
+            roundOver = false;
+            paused = false;
+            document.getElementById('modal-round-over').classList.remove('active');
+            showScreen(null);
+            applyGuestState(msg.s, true);
+            updateControlsVisibility();
+            fitCanvas();
+          } else if (msg.t === 'state') {
+            applyGuestState(msg.s, false);
+          } else if (msg.t === 'roundOver') {
+            showRoundOverModal(msg.title, msg.sub, false);
+          }
+        });
+
+        hostConn.on('close', () => {
+          clearTimeout(connectTimeout);
+          if (mode === 'online-guest') {
+            alert('Oda kurucusu ayrıldı veya bağlantı koptu.');
+            returnToMainMenu();
+          }
+        });
+      });
+
+      peer.on('error', (err) => {
+        clearTimeout(connectTimeout);
+        document.getElementById('btn-join-room').disabled = false;
+        statusEl.className = 'status-msg error';
+        statusEl.textContent = err.type === 'peer-unavailable'
+          ? 'Bu şifreye sahip açık bir oda bulunamadı!'
+          : 'Bağlantı hatası: ' + (err.message || err.type);
+      });
+    }
+
+    /* =========================================================
+       OYUN DÜNYASI KURULUMU
+    ========================================================= */
+    function buildArena(slotDefs) {
+      grid = [];
+      for (let r = 0; r < ROWS; r++) {
+        const row = [];
+        for (let c = 0; c < COLS; c++) {
+          if (r === 0 || r === ROWS - 1 || c === 0 || c === COLS - 1) {
+            row.push(1);
+          } else if (r % 2 === 0 && c % 2 === 0) {
+            row.push(1);
+          } else {
+            // Köşe başlangıç L bölgelerini açık bırak
+            const nearTL = (c <= 2 && r <= 2);
+            const nearTR = (c >= COLS - 3 && r <= 2);
+            const nearBL = (c <= 2 && r >= ROWS - 3);
+            const nearBR = (c >= COLS - 3 && r >= ROWS - 3);
+            if (nearTL || nearTR || nearBL || nearBR) {
+              row.push(0);
+            } else {
+              row.push(Math.random() < 0.68 ? 2 : 0);
+            }
+          }
+        }
+        grid.push(row);
+      }
+
+      players = PLAYER_META.map((m, idx) => {
+        const def = slotDefs[idx];
+        const active = def.type === 'human' || def.type === 'bot';
+        return {
+          id: idx,
+          name: def.name || m.label,
+          type: active ? def.type : 'none',
+          color: m.color,
+          dark: m.dark,
+          x: m.spawnC * TILE + TILE / 2,
+          y: m.spawnR * TILE + TILE / 2,
+          r: 21,
+          dir: idx % 2 === 0 ? 0 : Math.PI,
+          walk: 0,
+          alive: active,
+          ammo: 5,       // 5 dinamit başlangıç stoğu
+          maxAmmo: 10,
+          range: 2,
+          speed: 240,
+          cooldown: 0,
+          botDecisionTimer: 0,
+          botGoal: null
+        };
+      });
+
+      bombs = [];
+      flames = [];
+      pickups = [];
+      particles = [];
+      nextBombId = 1;
+      nextPickupId = 1;
+      ammoDropTimer = 7.5;
+      roundOver = false;
+      paused = false;
+
+      for (let i = 0; i < 4; i++) {
+        localInputs[i] = { x: 0, y: 0, bomb: false };
+        remoteInputs[i] = { x: 0, y: 0, bomb: false };
+      }
+      myOnlineInput.x = 0;
+      myOnlineInput.y = 0;
+      myOnlineInput.bomb = false;
+
+      updateHud();
+    }
+
+    function startLocalMatch() {
+      const activeCount = localSlotConfig.filter(t => t !== 'none').length;
+      if (activeCount < 2) {
+        alert('En az 2 katılımcı (Oyuncu veya Bot) seçmelisin!');
+        return;
+      }
+      mode = 'local';
+      inMatch = true;
+      const defs = localSlotConfig.map((t, i) => ({
+        type: t,
+        name: t === 'bot' ? ('Bot ' + (i + 1)) : PLAYER_META[i].label
+      }));
+      buildArena(defs);
+      showScreen(null);
+      document.getElementById('modal-round-over').classList.remove('active');
+      updateControlsVisibility();
+      fitCanvas();
+    }
+
+    function startOnlineHostMatch() {
+      const defs = onlineLobby.map((s, i) => ({
+        type: (s.type === 'human' || s.type === 'bot') ? s.type : 'none',
+        name: s.name || PLAYER_META[i].label
+      }));
+      const activeCount = defs.filter(d => d.type !== 'none').length;
+      if (activeCount < 2) return;
+
+      inMatch = true;
+      buildArena(defs);
+      showScreen(null);
+      document.getElementById('modal-round-over').classList.remove('active');
+      updateControlsVisibility();
+      fitCanvas();
+      broadcastToGuests({ t: 'start', s: packGameState() });
+    }
+
+    /* =========================================================
+       FİZİK: DAİRE - KUTU İTME ÇARPIŞMA ALGORİTMASI
+    ========================================================= */
+    function resolveCircleRect(px, py, r, rx, ry, rw, rh) {
+      const cx = Math.max(rx, Math.min(px, rx + rw));
+      const cy = Math.max(ry, Math.min(py, ry + rh));
+      const dx = px - cx;
+      const dy = py - cy;
+      const distSq = dx * dx + dy * dy;
+
+      if (distSq < r * r) {
+        if (distSq > 0.0001) {
+          const dist = Math.sqrt(distSq);
+          const overlap = r - dist;
+          return { x: px + (dx / dist) * overlap, y: py + (dy / dist) * overlap };
+        }
+        const left = px - rx;
+        const right = (rx + rw) - px;
+        const top = py - ry;
+        const bottom = (ry + rh) - py;
+        const m = Math.min(left, right, top, bottom);
+        if (m === left) return { x: rx - r, y: py };
+        if (m === right) return { x: rx + rw + r, y: py };
+        if (m === top) return { x: px, y: ry - r };
+        return { x: px, y: ry + rh + r };
+      }
+      return { x: px, y: py };
+    }
+
+    function movePlayer(p, ix, iy, dt) {
+      const len = Math.hypot(ix, iy);
+      if (len > 0.08) {
+        const mag = Math.min(1, len);
+        const nx = (ix / len) * mag;
+        const ny = (iy / len) * mag;
+        p.x += nx * p.speed * dt;
+        p.y += ny * p.speed * dt;
+        p.dir = Math.atan2(ny, nx);
+        p.walk += dt * 11 * mag;
+      }
+
+      // 2 iterasyonlu daire-kutu itme: köşelerde takılmadan yumuşak kayma
+      for (let iter = 0; iter < 2; iter++) {
+        const c0 = Math.max(0, Math.floor(p.x / TILE) - 1);
+        const c1 = Math.min(COLS - 1, Math.floor(p.x / TILE) + 1);
+        const r0 = Math.max(0, Math.floor(p.y / TILE) - 1);
+        const r1 = Math.min(ROWS - 1, Math.floor(p.y / TILE) + 1);
+
+        for (let r = r0; r <= r1; r++) {
+          for (let c = c0; c <= c1; c++) {
+            if (grid[r][c] !== 0) {
+              const res = resolveCircleRect(p.x, p.y, p.r, c * TILE, r * TILE, TILE, TILE);
+              p.x = res.x;
+              p.y = res.y;
+            }
+          }
+        }
+
+        // Üzerinden ayrılınan dinamitler katı engel olur
+        for (const b of bombs) {
+          if (b.passable.has(p.id)) {
+            const overlaps =
+              p.x + p.r > b.c * TILE + 6 &&
+              p.x - p.r < (b.c + 1) * TILE - 6 &&
+              p.y + p.r > b.r * TILE + 6 &&
+              p.y - p.r < (b.r + 1) * TILE - 6;
+            if (!overlaps) b.passable.delete(p.id);
+          } else {
+            const res = resolveCircleRect(p.x, p.y, p.r, b.c * TILE + 4, b.r * TILE + 4, TILE - 8, TILE - 8);
+            p.x = res.x;
+            p.y = res.y;
+          }
+        }
+      }
+    }
+
+    /* =========================================================
+       DİNAMİT, PATLAMA VE CEPHANE İKMALİ
+    ========================================================= */
+    function tryPlaceBomb(p) {
+      if (!p.alive || p.ammo <= 0 || p.cooldown > 0) return;
+      const c = Math.floor(p.x / TILE);
+      const r = Math.floor(p.y / TILE);
+      if (r <= 0 || r >= ROWS - 1 || c <= 0 || c >= COLS - 1) return;
+      if (grid[r][c] !== 0) return;
+      if (bombs.some(b => b.c === c && b.r === r)) return;
+
+      const passable = new Set();
+      players.forEach(pl => {
+        if (!pl.alive) return;
+        const ov =
+          pl.x + pl.r > c * TILE &&
+          pl.x - pl.r < (c + 1) * TILE &&
+          pl.y + pl.r > r * TILE &&
+          pl.y - pl.r < (r + 1) * TILE;
+        if (ov) passable.add(pl.id);
+      });
+
+      bombs.push({
+        id: nextBombId++,
+        owner: p.id,
+        c,
+        r,
+        timer: 2.15,
+        range: p.range,
+        passable
+      });
+      p.ammo--;
+      p.cooldown = 0.25;
+      playSound('drop');
+      updateHud();
+    }
+
+    function detonateBomb(bomb) {
+      const idx = bombs.indexOf(bomb);
+      if (idx === -1) return;
+      bombs.splice(idx, 1);
+
+      playSound('boom');
+      const dirs = [[0,0], [1,0], [-1,0], [0,1], [0,-1]];
+
+      dirs.forEach(([dc, dr]) => {
+        const steps = (dc === 0 && dr === 0) ? 0 : bomb.range;
+        for (let s = (dc === 0 && dr === 0 ? 0 : 1); s <= steps; s++) {
+          const nc = bomb.c + dc * s;
+          const nr = bomb.r + dr * s;
+          if (nc < 0 || nc >= COLS || nr < 0 || nr >= ROWS) break;
+          if (grid[nr][nc] === 1) break;
+
+          flames.push({ c: nc, r: nr, timer: 0.46, maxTimer: 0.46 });
+          spawnExplosionParticles(nc * TILE + TILE / 2, nr * TILE + TILE / 2, 7);
+
+          // Zincirleme patlama
+          const chain = bombs.find(b => b.c === nc && b.r === nr);
+          if (chain) chain.timer = Math.min(chain.timer, 0.06);
+
+          // Ahşap kasa kırılması ve eşya düşürme
+          if (grid[nr][nc] === 2) {
+            grid[nr][nc] = 0;
+            spawnCrateDebris(nc * TILE + TILE / 2, nr * TILE + TILE / 2);
+            const roll = Math.random();
+            if (roll < 0.48) {
+              pickups.push({ id: nextPickupId++, c: nc, r: nr, kind: 'ammo', bob: Math.random() * 6 });
+            } else if (roll < 0.68) {
+              pickups.push({ id: nextPickupId++, c: nc, r: nr, kind: 'range', bob: Math.random() * 6 });
+            } else if (roll < 0.83) {
+              pickups.push({ id: nextPickupId++, c: nc, r: nr, kind: 'speed', bob: Math.random() * 6 });
+            }
+            break;
+          }
+        }
+      });
+    }
+
+    function spawnPeriodicAmmo() {
+      const ammoOnFloor = pickups.filter(pk => pk.kind === 'ammo').length;
+      if (ammoOnFloor >= 3) return;
+      const open = [];
+      for (let r = 1; r < ROWS - 1; r++) {
+        for (let c = 1; c < COLS - 1; c++) {
+          if (grid[r][c] !== 0) continue;
+          if (bombs.some(b => b.c === c && b.r === r)) continue;
+          if (pickups.some(pk => pk.c === c && pk.r === r)) continue;
+          const hasPlayer = players.some(p => p.alive && Math.floor(p.x / TILE) === c && Math.floor(p.y / TILE) === r);
+          if (!hasPlayer) open.push({ c, r });
+        }
+      }
+      if (open.length > 0) {
+        const spot = open[Math.floor(Math.random() * open.length)];
+        pickups.push({ id: nextPickupId++, c: spot.c, r: spot.r, kind: 'ammo', bob: 0 });
+      }
+    }
+
+    /* =========================================================
+       NORMAL SEVİYE BOT YAPAY ZEKASI
+    ========================================================= */
+    function buildDangerMap(extraBomb) {
+      const danger = Array.from({ length: ROWS }, () => Array(COLS).fill(false));
+      flames.forEach(f => { danger[f.r][f.c] = true; });
+      const list = extraBomb ? [...bombs, extraBomb] : bombs;
+
+      list.forEach(b => {
+        danger[b.r][b.c] = true;
+        [[1,0],[-1,0],[0,1],[0,-1]].forEach(([dc, dr]) => {
+          for (let s = 1; s <= b.range; s++) {
+            const nc = b.c + dc * s;
+            const nr = b.r + dr * s;
+            if (nc < 0 || nc >= COLS || nr < 0 || nr >= ROWS) break;
+            if (grid[nr][nc] === 1) break;
+            danger[nr][nc] = true;
+            if (grid[nr][nc] === 2) break;
+          }
+        });
+      });
+      return danger;
+    }
+
+    function bfsFind(startC, startR, goalFn, blockedFn, maxDepth = 18) {
+      const visited = Array.from({ length: ROWS }, () => Array(COLS).fill(false));
+      const queue = [{ c: startC, r: startR, first: null, dist: 0 }];
+      visited[startR][startC] = true;
+
+      while (queue.length > 0) {
+        const cur = queue.shift();
+        if (cur.dist > 0 && goalFn(cur.c, cur.r)) {
+          return cur;
+        }
+        if (cur.dist >= maxDepth) continue;
+
+        const dirs = [[1,0],[-1,0],[0,1],[0,-1]];
+        // Hafif rastgelelik ile doğal hareket
+        for (let i = dirs.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [dirs[i], dirs[j]] = [dirs[j], dirs[i]];
+        }
+
+        for (const [dc, dr] of dirs) {
+          const nc = cur.c + dc;
+          const nr = cur.r + dr;
+          if (nc <= 0 || nc >= COLS - 1 || nr <= 0 || nr >= ROWS - 1) continue;
+          if (visited[nr][nc]) continue;
+          if (grid[nr][nc] !== 0) continue;
+          if (bombs.some(b => b.c === nc && b.r === nr)) continue;
+          if (blockedFn && blockedFn(nc, nr)) continue;
+          visited[nr][nc] = true;
+          queue.push({ c: nc, r: nr, first: cur.first || { c: nc, r: nr }, dist: cur.dist + 1 });
+        }
+      }
+      return null;
+    }
+
+    function updateBotAI(p, dt) {
+      const bc = Math.floor(p.x / TILE);
+      const br = Math.floor(p.y / TILE);
+      const danger = buildDangerMap(null);
+      const activeFlame = Array.from({ length: ROWS }, () => Array(COLS).fill(false));
+      flames.forEach(f => { activeFlame[f.r][f.c] = true; });
+
+      p.botDecisionTimer -= dt;
+
+      // 1. Öncelik: Tehlikedeysek hemen güvenli kareye kaç
+      if (danger[br][bc]) {
+        const escape = bfsFind(bc, br, (c, r) => !danger[r][c], (c, r) => activeFlame[r][c], 12);
+        if (escape && escape.first) {
+          p.botGoal = escape.first;
+        } else {
+          p.botGoal = null;
+        }
+      } else if (p.botDecisionTimer <= 0) {
+        p.botDecisionTimer = 0.28 + Math.random() * 0.22;
+
+        // 2. Cephane azsa veya yakında güçlendirme varsa topla
+        const needAmmo = p.ammo <= 2;
+        const pickupRes = bfsFind(
+          bc, br,
+          (c, r) => pickups.some(pk => pk.c === c && pk.r === r && (!needAmmo || pk.kind === 'ammo')),
+          (c, r) => danger[r][c],
+          12
+        );
+
+        if (pickupRes && pickupRes.first) {
+          p.botGoal = pickupRes.first;
+        } else {
+          // 3. Yakında kasa veya rakip varsa ve kaçış yolu açıksa dinamit bırak
+          const hasAdjacentCrate = [[1,0],[-1,0],[0,1],[0,-1]].some(([dc, dr]) => grid[br + dr]?.[bc + dc] === 2);
+          const nearEnemy = players.some(o => o.id !== p.id && o.alive && Math.hypot(o.x - p.x, o.y - p.y) < TILE * (p.range + 0.3));
+
+          if (p.ammo > 0 && (hasAdjacentCrate || nearEnemy) && Math.random() < 0.72) {
+            const simDanger = buildDangerMap({ c: bc, r: br, range: p.range });
+            const canEscape = bfsFind(bc, br, (c, r) => !simDanger[r][c], (c, r) => activeFlame[r][c], 6);
+            if (canEscape && canEscape.first) {
+              tryPlaceBomb(p);
+              p.botGoal = canEscape.first;
+            }
+          } else {
+            // 4. Rakibe veya kırılabilir kasaya yaklaş
+            const targetRes = bfsFind(
+              bc, br,
+              (c, r) => {
+                const adjCrate = [[1,0],[-1,0],[0,1],[0,-1]].some(([dc, dr]) => grid[r + dr]?.[c + dc] === 2);
+                const adjEnemy = players.some(o => o.id !== p.id && o.alive && Math.abs(Math.floor(o.x / TILE) - c) + Math.abs(Math.floor(o.y / TILE) - r) <= 1);
+                return adjCrate || adjEnemy;
+              },
+              (c, r) => danger[r][c],
+              16
+            );
+            p.botGoal = (targetRes && targetRes.first) ? targetRes.first : null;
+          }
+        }
+      }
+
+      if (p.botGoal) {
+        const tx = p.botGoal.c * TILE + TILE / 2;
+        const ty = p.botGoal.r * TILE + TILE / 2;
+        const dx = tx - p.x;
+        const dy = ty - p.y;
+        const d = Math.hypot(dx, dy);
+        if (d > 5) {
+          movePlayer(p, dx / d, dy / d, dt);
+        } else {
+          p.botGoal = null;
+        }
+      }
+    }
+
+    /* =========================================================
+       PARÇACIK EFEKTLERİ
+    ========================================================= */
+    function spawnExplosionParticles(x, y, count) {
+      const colors = ['#fff5cc', '#ffcc33', '#ff6b2b', '#e63946', '#444'];
+      for (let i = 0; i < count; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const sp = 50 + Math.random() * 190;
+        particles.push({
+          x, y,
+          vx: Math.cos(a) * sp,
+          vy: Math.sin(a) * sp,
+          life: 0.28 + Math.random() * 0.28,
+          maxLife: 0.55,
+          size: 4 + Math.random() * 7,
+          color: colors[Math.floor(Math.random() * colors.length)]
+        });
+      }
+    }
+
+    function spawnCrateDebris(x, y) {
+      for (let i = 0; i < 10; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const sp = 60 + Math.random() * 150;
+        particles.push({
+          x, y,
+          vx: Math.cos(a) * sp,
+          vy: Math.sin(a) * sp,
+          life: 0.35 + Math.random() * 0.25,
+          maxLife: 0.6,
+          size: 5 + Math.random() * 6,
+          color: i % 2 === 0 ? '#b57b45' : '#7a4b21'
+        });
+      }
+    }
+
+    function spawnDeathBurst(x, y, color) {
+      for (let i = 0; i < 20; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const sp = 70 + Math.random() * 210;
+        particles.push({
+          x, y,
+          vx: Math.cos(a) * sp,
+          vy: Math.sin(a) * sp,
+          life: 0.45 + Math.random() * 0.35,
+          maxLife: 0.8,
+          size: 5 + Math.random() * 7,
+          color: i % 3 === 0 ? '#ffffff' : color
+        });
+      }
+    }
+
+    /* =========================================================
+       SİMÜLASYON ADIMI (YEREL VE HOST)
+    ========================================================= */
+    function readKeyboardForPlayer(slotIdx) {
+      let kx = 0, ky = 0;
+      if (slotIdx === 0) {
+        if (keysDown.has('KeyA') || (mode !== 'local' && keysDown.has('ArrowLeft'))) kx -= 1;
+        if (keysDown.has('KeyD') || (mode !== 'local' && keysDown.has('ArrowRight'))) kx += 1;
+        if (keysDown.has('KeyW') || (mode !== 'local' && keysDown.has('ArrowUp'))) ky -= 1;
+        if (keysDown.has('KeyS') || (mode !== 'local' && keysDown.has('ArrowDown'))) ky += 1;
+      } else if (slotIdx === 1 && mode === 'local') {
+        if (keysDown.has('ArrowLeft')) kx -= 1;
+        if (keysDown.has('ArrowRight')) kx += 1;
+        if (keysDown.has('ArrowUp')) ky -= 1;
+        if (keysDown.has('ArrowDown')) ky += 1;
+      }
+      return { kx, ky };
+    }
+
+    function stepSimulation(dt) {
+      if (paused || roundOver) return;
+
+      // Periyodik cephane ikmali
+      ammoDropTimer -= dt;
+      if (ammoDropTimer <= 0) {
+        ammoDropTimer = 8.5;
+        spawnPeriodicAmmo();
+      }
+
+      // Oyuncuları güncelle
+      players.forEach((p, idx) => {
+        if (!p.alive || p.type === 'none') return;
+        if (p.cooldown > 0) p.cooldown -= dt;
+
+        if (p.type === 'bot') {
+          updateBotAI(p, dt);
+        } else if (p.type === 'human') {
+          let ix = 0, iy = 0, drop = false;
+          if (mode === 'local') {
+            const kb = readKeyboardForPlayer(idx);
+            ix = localInputs[idx].x || kb.kx;
+            iy = localInputs[idx].y || kb.ky;
+            drop = localInputs[idx].bomb;
+            localInputs[idx].bomb = false;
+          } else if (mode === 'online-host') {
+            if (idx === 0) {
+              const kb = readKeyboardForPlayer(0);
+              ix = myOnlineInput.x || kb.kx;
+              iy = myOnlineInput.y || kb.ky;
+              drop = myOnlineInput.bomb;
+              myOnlineInput.bomb = false;
+            } else {
+              ix = remoteInputs[idx].x;
+              iy = remoteInputs[idx].y;
+              drop = remoteInputs[idx].bomb;
+              remoteInputs[idx].bomb = false;
+            }
+          }
+          movePlayer(p, ix, iy, dt);
+          if (drop) tryPlaceBomb(p);
+        }
+
+        // Eşya toplama
+        for (let i = pickups.length - 1; i >= 0; i--) {
+          const pk = pickups[i];
+          const dist = Math.hypot(p.x - (pk.c * TILE + TILE / 2), p.y - (pk.r * TILE + TILE / 2));
+          if (dist < p.r + 18) {
+            if (pk.kind === 'ammo') p.ammo = Math.min(p.maxAmmo, p.ammo + 3);
+            else if (pk.kind === 'range') p.range = Math.min(5, p.range + 1);
+            else if (pk.kind === 'speed') p.speed = Math.min(335, p.speed + 24);
+            pickups.splice(i, 1);
+            playSound('pickup');
+            updateHud();
+          }
+        }
+      });
+
+      // Dinamit sayaçları
+      for (let i = bombs.length - 1; i >= 0; i--) {
+        bombs[i].timer -= dt;
+        if (bombs[i].timer <= 0) {
+          detonateBomb(bombs[i]);
+        }
+      }
+
+      // Alevler ve ölüm kontrolü
+      for (let i = flames.length - 1; i >= 0; i--) {
+        const f = flames[i];
+        f.timer -= dt;
+        if (f.timer > 0.08) {
+          players.forEach(p => {
+            if (!p.alive) return;
+            const pc = Math.floor(p.x / TILE);
+            const pr = Math.floor(p.y / TILE);
+            if (pc === f.c && pr === f.r) {
+              p.alive = false;
+              playSound('die');
+              spawnDeathBurst(p.x, p.y, p.color);
+              updateHud();
+            }
+          });
+        }
+        if (f.timer <= 0) flames.splice(i, 1);
+      }
+
+      // Eşya salınım animasyonu
+      pickups.forEach(pk => { pk.bob += dt * 4; });
+
+      // Kazanan kontrolü
+      const alivePlayers = players.filter(p => p.alive && p.type !== 'none');
+      if (alivePlayers.length <= 1) {
+        roundOver = true;
+        if (alivePlayers.length === 1) {
+          const w = alivePlayers[0];
+          winnerText = w.name + ' Kazandı!';
+          winnerSub = 'Arena şampiyonu belirlendi.';
+          playSound('win');
+        } else {
+          winnerText = 'Berabere!';
+          winnerSub = 'Son oyuncular aynı anda havaya uçtu.';
+        }
+        if (mode === 'online-host') {
+          broadcastToGuests({ t: 'state', s: packGameState() });
+          broadcastToGuests({ t: 'roundOver', title: winnerText, sub: winnerSub });
+        }
+        showRoundOverModal(winnerText, winnerSub, true);
+      }
+    }
+
+    /* =========================================================
+       AĞ SENKRONİZASYONU (HOST <-> GUEST)
+    ========================================================= */
+    function packGameState() {
+      return {
+        g: grid,
+        p: players.map(pl => ({
+          id: pl.id, n: pl.name, t: pl.type,
+          x: Math.round(pl.x), y: Math.round(pl.y),
+          d: Number(pl.dir.toFixed(2)), w: Number(pl.walk.toFixed(2)),
+          a: pl.alive ? 1 : 0, m: pl.ammo, rg: pl.range
+        })),
+        b: bombs.map(b => ({ id: b.id, c: b.c, r: b.r, tm: Number(b.timer.toFixed(2)) })),
+        f: flames.map(f => ({ c: f.c, r: f.r, tm: Number(f.timer.toFixed(2)) })),
+        k: pickups.map(pk => ({ id: pk.id, c: pk.c, r: pk.r, kd: pk.kind }))
+      };
+    }
+
+    function applyGuestState(s, isFirst) {
+      if (!s) return;
+      grid = s.g;
+      players = s.p.map(sp => {
+        const m = PLAYER_META[sp.id];
+        return {
+          id: sp.id, name: sp.n, type: sp.t, color: m.color, dark: m.dark,
+          x: sp.x, y: sp.y, r: 21, dir: sp.d, walk: sp.w,
+          alive: sp.a === 1, ammo: sp.m, range: sp.rg
+        };
+      });
+      bombs = s.b.map(sb => ({ id: sb.id, c: sb.c, r: sb.r, timer: sb.tm }));
+      flames = s.f.map(sf => ({ c: sf.c, r: sf.r, timer: sf.tm, maxTimer: 0.46 }));
+      pickups = s.k.map(sk => ({ id: sk.id, c: sk.c, r: sk.r, kind: sk.kd, bob: performance.now() * 0.004 }));
+
+      if (!isFirst) {
+        const curBombIds = new Set(bombs.map(b => b.id));
+        curBombIds.forEach(id => { if (!prevGuestBombIds.has(id)) playSound('drop'); });
+        prevGuestBombIds.forEach(id => {
+          if (!curBombIds.has(id)) {
+            playSound('boom');
+            flames.forEach(f => {
+              if (f.timer > 0.36) spawnExplosionParticles(f.c * TILE + TILE / 2, f.r * TILE + TILE / 2, 4);
+            });
+          }
+        });
+        prevGuestBombIds = curBombIds;
+
+        players.forEach((p, idx) => {
+          if (prevGuestAlive[idx] && !p.alive) {
+            playSound('die');
+            spawnDeathBurst(p.x, p.y, p.color);
+          }
+          prevGuestAlive[idx] = p.alive;
+        });
+
+        if (pickups.length < prevGuestPickupCount) playSound('pickup');
+        prevGuestPickupCount = pickups.length;
+      } else {
+        prevGuestBombIds = new Set();
+        prevGuestAlive = players.map(p => p.alive);
+        prevGuestPickupCount = pickups.length;
+      }
+
+      updateHud();
+    }
+
+    /* =========================================================
+       GERÇEKÇİ 2D GRAFİK ÇİZİM MOTORU
+    ========================================================= */
+    function renderArena() {
+      ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
+
+      // 1. Zemin ve Duvarlar
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          const x = c * TILE;
+          const y = r * TILE;
+          const val = grid[r]?.[c] ?? 0;
+
+          // Taş zemin karosu
+          ctx.fillStyle = (r + c) % 2 === 0 ? '#2b2836' : '#252230';
+          ctx.fillRect(x, y, TILE, TILE);
+          ctx.strokeStyle = 'rgba(255,255,255,0.035)';
+          ctx.strokeRect(x + 0.5, y + 0.5, TILE - 1, TILE - 1);
+
+          if (val === 1) {
+            // Çelik / Taş kırılmaz blok (3D pahlı görünüm)
+            ctx.fillStyle = '#4c5166';
+            ctx.fillRect(x, y, TILE, TILE);
+            ctx.fillStyle = '#686e87';
+            ctx.fillRect(x + 2, y + 2, TILE - 4, 8);
+            ctx.fillRect(x + 2, y + 2, 8, TILE - 4);
+            ctx.fillStyle = '#2d3040';
+            ctx.fillRect(x + 2, y + TILE - 10, TILE - 4, 8);
+            ctx.fillRect(x + TILE - 10, y + 2, 8, TILE - 4);
+            ctx.fillStyle = '#3f4459';
+            ctx.fillRect(x + 10, y + 10, TILE - 20, TILE - 20);
+            // Perçin noktaları
+            ctx.fillStyle = '#8b92ad';
+            [[14,14],[TILE-14,14],[14,TILE-14],[TILE-14,TILE-14]].forEach(([rx, ry]) => {
+              ctx.beginPath(); ctx.arc(x + rx, y + ry, 2.5, 0, Math.PI * 2); ctx.fill();
+            });
+          } else if (val === 2) {
+            // Ahşap kasa (tahta şeritli + gölgeli)
+            ctx.fillStyle = 'rgba(0,0,0,0.35)';
+            ctx.fillRect(x + 4, y + 8, TILE - 4, TILE - 4);
+
+            ctx.fillStyle = '#9c6230';
+            ctx.fillRect(x + 3, y + 3, TILE - 6, TILE - 6);
+            ctx.fillStyle = '#b97a42';
+            ctx.fillRect(x + 6, y + 6, TILE - 12, TILE - 12);
+
+            // Tahta çizgileri
+            ctx.strokeStyle = '#6e401a';
+            ctx.lineWidth = 2.5;
+            ctx.strokeRect(x + 5, y + 5, TILE - 10, TILE - 10);
+            ctx.beginPath();
+            ctx.moveTo(x + 6, y + TILE / 3); ctx.lineTo(x + TILE - 6, y + TILE / 3);
+            ctx.moveTo(x + 6, y + (TILE * 2) / 3); ctx.lineTo(x + TILE - 6, y + (TILE * 2) / 3);
+            ctx.moveTo(x + 8, y + 8); ctx.lineTo(x + TILE - 8, y + TILE - 8);
+            ctx.stroke();
+            ctx.lineWidth = 1;
+          }
+        }
+      }
+
+      // 2. Eşyalar (Cephane İkmali, Alev, Hız)
+      pickups.forEach(pk => {
+        const cx = pk.c * TILE + TILE / 2;
+        const cy = pk.r * TILE + TILE / 2 + Math.sin(pk.bob) * 4;
+
+        ctx.save();
+        ctx.fillStyle = 'rgba(0,0,0,0.35)';
+        ctx.beginPath(); ctx.ellipse(cx, pk.r * TILE + TILE - 12, 16, 6, 0, 0, Math.PI * 2); ctx.fill();
+
+        const bg = pk.kind === 'ammo' ? '#e63946' : (pk.kind === 'range' ? '#ff9f1c' : '#00b4d8');
+        ctx.fillStyle = bg;
+        ctx.beginPath(); ctx.arc(cx, cy, 18, 0, Math.PI * 2); ctx.fill();
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = '#ffffff';
+        ctx.stroke();
+
+        ctx.font = 'bold 18px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#fff';
+        ctx.fillText(pk.kind === 'ammo' ? '🧨' : (pk.kind === 'range' ? '🔥' : '⚡'), cx, cy + 1);
+        ctx.restore();
+      });
+
+      // 3. Dinamitler
+      const nowSec = performance.now() * 0.001;
+      bombs.forEach(b => {
+        const cx = b.c * TILE + TILE / 2;
+        const cy = b.r * TILE + TILE / 2;
+        const pulse = 1 + Math.sin(nowSec * (b.timer < 0.7 ? 24 : 11)) * 0.1;
+
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.scale(pulse, pulse);
+
+        // Gölge
+        ctx.fillStyle = 'rgba(0,0,0,0.45)';
+        ctx.beginPath(); ctx.ellipse(0, 18, 17, 7, 0, 0, Math.PI * 2); ctx.fill();
+
+        // 3'lü kırmızı dinamit demeti
+        [-8, 0, 8].forEach(ox => {
+          ctx.fillStyle = '#d62828';
+          ctx.fillRect(ox - 5, -14, 10, 28);
+          ctx.fillStyle = '#ff595e';
+          ctx.fillRect(ox - 3, -13, 3, 26);
+        });
+        // Siyah bantlar
+        ctx.fillStyle = '#1d1d24';
+        ctx.fillRect(-14, -7, 28, 4);
+        ctx.fillRect(-14, 5, 28, 4);
+
+        // Fitil ve kıvılcım
+        ctx.strokeStyle = '#e9d8a6';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(0, -14);
+        ctx.quadraticCurveTo(6, -24, 12, -22);
+        ctx.stroke();
+
+        const sparkR = 4 + Math.random() * 4;
+        ctx.fillStyle = '#ffd166';
+        ctx.beginPath(); ctx.arc(12, -22, sparkR, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.arc(12, -22, sparkR * 0.45, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      });
+
+      // 4. Patlama Alevleri
+      flames.forEach(f => {
+        const ratio = Math.max(0, f.timer / f.maxTimer);
+        const cx = f.c * TILE + TILE / 2;
+        const cy = f.r * TILE + TILE / 2;
+
+        ctx.save();
+        const grad = ctx.createRadialGradient(cx, cy, 4, cx, cy, TILE * 0.62 * (0.7 + 0.3 * ratio));
+        grad.addColorStop(0, `rgba(255, 255, 230, ${ratio})`);
+        grad.addColorStop(0.42, `rgba(255, 165, 20, ${ratio * 0.95})`);
+        grad.addColorStop(0.8, `rgba(230, 45, 30, ${ratio * 0.8})`);
+        grad.addColorStop(1, 'rgba(180, 20, 10, 0)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(f.c * TILE - 8, f.r * TILE - 8, TILE + 16, TILE + 16);
+        ctx.restore();
+      });
+
+      // 5. Oyuncular (İtfaiyeci Karakter Çizimi)
+      players.forEach(p => {
+        if (!p.alive || p.type === 'none') return;
+        const bob = Math.sin(p.walk) * 2.5;
+
+        ctx.save();
+        ctx.translate(p.x, p.y);
+
+        // Zemin gölgesi
+        ctx.fillStyle = 'rgba(0,0,0,0.45)';
+        ctx.beginPath(); ctx.ellipse(0, 17, 17, 8, 0, 0, Math.PI * 2); ctx.fill();
+
+        // Ayaklar
+        const legSwing = Math.sin(p.walk) * 4;
+        ctx.fillStyle = '#1b1b22';
+        ctx.beginPath(); ctx.arc(-8, 12 + legSwing, 6, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(8, 12 - legSwing, 6, 0, Math.PI * 2); ctx.fill();
+
+        // Gövde (İtfaiyeci üniforması + reflektör şerit)
+        ctx.fillStyle = p.dark;
+        ctx.beginPath(); ctx.arc(0, 2 + bob, 17, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = p.color;
+        ctx.beginPath(); ctx.arc(0, -1 + bob, 16, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#ffe66d';
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(0, 1 + bob, 12, 0.25 * Math.PI, 0.75 * Math.PI); ctx.stroke();
+
+        // Kask ve siperlik
+        ctx.fillStyle = '#f8f9fa';
+        ctx.beginPath(); ctx.arc(0, -7 + bob, 12.5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = p.color;
+        ctx.beginPath(); ctx.arc(0, -9 + bob, 12, Math.PI, 0); ctx.fill();
+
+        // Yön bakan vizör gözleri
+        const vx = Math.cos(p.dir) * 5;
+        const vy = Math.sin(p.dir) * 4;
+        ctx.fillStyle = '#1d2d44';
+        ctx.beginPath(); ctx.ellipse(vx, -5 + vy + bob, 7.5, 4.5, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,0.6)';
+        ctx.beginPath(); ctx.ellipse(vx - 2, -6.5 + vy + bob, 2.5, 1.2, 0, 0, Math.PI * 2); ctx.fill();
+
+        // Online modda kendi karakterinin üstünde "SEN" etiketi
+        if (mode !== 'local' && p.id === myOnlineSlot) {
+          ctx.fillStyle = 'rgba(0,0,0,0.72)';
+          ctx.fillRect(-19, -37, 38, 15);
+          ctx.fillStyle = '#ffd166';
+          ctx.font = 'bold 10px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('SEN', 0, -26);
+        } else if (p.type === 'bot') {
+          ctx.fillStyle = 'rgba(0,0,0,0.65)';
+          ctx.fillRect(-16, -36, 32, 14);
+          ctx.fillStyle = '#cbd5e1';
+          ctx.font = 'bold 9px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('BOT', 0, -26);
+        }
+
+        ctx.restore();
+      });
+
+      // 6. Parçacıklar
+      particles.forEach(pt => {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+        ctx.fillStyle = pt.color;
+        ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      });
+    }
+
+    /* =========================================================
+       HUD VE TUR SONU GÜNCELLEME
+    ========================================================= */
+    function updateHud() {
+      const box = document.getElementById('hud-players');
+      box.innerHTML = '';
+
+      players.forEach((p, idx) => {
+        if (p.type === 'none') return;
+        const pill = document.createElement('div');
+        pill.className = 'hud-pill' + (p.alive ? '' : ' dead');
+        pill.innerHTML = `<span class="dot" style="background:${p.color};margin-right:2px;"></span>${escapeHtml(p.name)} 🧨${p.ammo}`;
+        box.appendChild(pill);
+
+        const localAmmo = document.getElementById('local-ammo-' + idx);
+        if (localAmmo) localAmmo.textContent = p.ammo;
+      });
+
+      if (mode !== 'local' && players[myOnlineSlot]) {
+        document.getElementById('online-ammo-count').textContent = players[myOnlineSlot].ammo;
+      }
+    }
+
+    function showRoundOverModal(title, sub, canRematch) {
+      document.getElementById('winner-title').textContent = title;
+      document.getElementById('winner-sub').textContent = canRematch ? sub : (sub + ' (Kurucu yeni turu başlatabilir)');
+      document.getElementById('btn-over-rematch').style.display = canRematch ? 'flex' : 'none';
+      document.getElementById('modal-round-over').classList.add('active');
+    }
+
+    function returnToMainMenu() {
+      inMatch = false;
+      roundOver = false;
+      paused = false;
+      mode = 'menu';
+      destroyPeer();
+      document.getElementById('modal-round-over').classList.remove('active');
+      document.getElementById('modal-live-slots').classList.remove('active');
+      updateControlsVisibility();
+      showScreen('screen-menu');
+      fitCanvas();
+    }
+
+    /* =========================================================
+       ÇOKLU DOKUNMATİK JOYSTİCK VE DİNAMİT TUŞLARI
+    ========================================================= */
+    function bindJoystick(baseEl, onMove) {
+      const knob = baseEl.querySelector('.joy-knob');
+      let activePointer = null;
+
+      function updatePos(clientX, clientY) {
+        const rect = baseEl.getBoundingClientRect();
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+        const maxR = rect.width * 0.36;
+        let dx = clientX - cx;
+        let dy = clientY - cy;
+        const dist = Math.hypot(dx, dy);
+        if (dist > maxR) {
+          dx = (dx / dist) * maxR;
+          dy = (dy / dist) * maxR;
+        }
+        knob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+        onMove(dx / maxR, dy / maxR);
+      }
+
+      function reset() {
+        activePointer = null;
+        knob.style.transform = 'translate(-50%, -50%)';
+        onMove(0, 0);
+      }
+
+      baseEl.addEventListener('pointerdown', (e) => {
+        if (activePointer !== null) return;
+        e.preventDefault();
+        ensureAudio();
+        activePointer = e.pointerId;
+        try { baseEl.setPointerCapture(e.pointerId); } catch {}
+        updatePos(e.clientX, e.clientY);
+      });
+
+      baseEl.addEventListener('pointermove', (e) => {
+        if (e.pointerId !== activePointer) return;
+        e.preventDefault();
+        updatePos(e.clientX, e.clientY);
+      });
+
+      baseEl.addEventListener('pointerup', (e) => {
+        if (e.pointerId !== activePointer) return;
+        reset();
+      });
+
+      baseEl.addEventListener('pointercancel', (e) => {
+        if (e.pointerId !== activePointer) return;
+        reset();
+      });
+    }
+
+    function bindBombButton(btnEl, onPress) {
+      btnEl.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        ensureAudio();
+        btnEl.classList.add('pressed');
+        onPress();
+      });
+      const release = () => btnEl.classList.remove('pressed');
+      btnEl.addEventListener('pointerup', release);
+      btnEl.addEventListener('pointercancel', release);
+      btnEl.addEventListener('pointerleave', release);
+    }
+
+    // Yerel 4 köşe bağlama
+    document.querySelectorAll('[data-local-joy]').forEach(el => {
+      const idx = Number(el.dataset.localJoy);
+      bindJoystick(el, (x, y) => { localInputs[idx].x = x; localInputs[idx].y = y; });
+    });
+
+    document.querySelectorAll('[data-local-bomb]').forEach(el => {
+      const idx = Number(el.dataset.localBomb);
+      bindBombButton(el, () => { localInputs[idx].bomb = true; });
+    });
+
+    // Online tek ekran: Sol alt dinamit, Sağ alt joystick
+    bindJoystick(document.getElementById('online-joystick'), (x, y) => {
+      myOnlineInput.x = x;
+      myOnlineInput.y = y;
+    });
+
+    bindBombButton(document.getElementById('online-bomb-btn'), () => {
+      myOnlineInput.bomb = true;
+      if (mode === 'online-guest' && hostConn && hostConn.open) {
+        hostConn.send({ t: 'input', x: myOnlineInput.x, y: myOnlineInput.y, bomb: true });
+        myOnlineInput.bomb = false;
+      }
+    });
+
+    // Klavye kısayolları
+    window.addEventListener('keydown', (e) => {
+      if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
+      keysDown.add(e.code);
+      if (e.code === 'Space') {
+        e.preventDefault();
+        if (mode === 'local') localInputs[0].bomb = true;
+        else if (mode === 'online-host') myOnlineInput.bomb = true;
+        else if (mode === 'online-guest' && hostConn && hostConn.open) {
+          hostConn.send({ t: 'input', x: myOnlineInput.x, y: myOnlineInput.y, bomb: true });
+        }
+      } else if (e.code === 'Enter' && mode === 'local') {
+        localInputs[1].bomb = true;
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      keysDown.delete(e.code);
+    });
+
+    /* =========================================================
+       ANA OYUN DÖNGÜSÜ (60 FPS)
+    ========================================================= */
+    function gameLoop(now) {
+      const dt = Math.min(0.05, (now - lastFrameTime) / 1000);
+      lastFrameTime = now;
+
+      // Parçacıkları her zaman güncelle
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const pt = particles[i];
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+        pt.vx *= 0.92;
+        pt.vy *= 0.92;
+        pt.life -= dt;
+        if (pt.life <= 0) particles.splice(i, 1);
+      }
+
+      if (inMatch) {
+        if (mode === 'local' || mode === 'online-host') {
+          stepSimulation(dt);
+          if (mode === 'online-host') {
+            netSyncTimer += dt;
+            if (netSyncTimer >= 0.04) { // 25 Hz canlı yayın
+              netSyncTimer = 0;
+              broadcastToGuests({ t: 'state', s: packGameState() });
+            }
+          }
+        } else if (mode === 'online-guest') {
+          guestSendTimer += dt;
+          if (guestSendTimer >= 0.04 && hostConn && hostConn.open) {
+            guestSendTimer = 0;
+            const kb = readKeyboardForPlayer(0);
+            const sx = myOnlineInput.x || kb.kx;
+            const sy = myOnlineInput.y || kb.ky;
+            hostConn.send({ t: 'input', x: Number(sx.toFixed(2)), y: Number(sy.toFixed(2)), bomb: myOnlineInput.bomb });
+            myOnlineInput.bomb = false;
+          }
+        }
+        renderArena();
+      } else {
+        // Menü arkasında sakin arena görüntüsü
+        if (grid.length === 0) {
+          buildArena([
+            { type: 'none' }, { type: 'none' }, { type: 'none' }, { type: 'none' }
+          ]);
+        }
+        renderArena();
+      }
+
+      requestAnimationFrame(gameLoop);
+    }
+
+    /* =========================================================
+       MENÜ BUTON BAĞLANTILARI
+    ========================================================= */
+    document.getElementById('btn-go-host').addEventListener('click', () => {
+      ensureAudio();
+      document.getElementById('host-pass-input').value = generateRandomPass();
+      document.getElementById('host-setup-status').textContent = '';
+      showScreen('screen-host-setup');
+    });
+
+    document.getElementById('btn-go-join').addEventListener('click', () => {
+      ensureAudio();
+      document.getElementById('join-setup-status').textContent = '';
+      showScreen('screen-join-setup');
+    });
+
+    document.getElementById('btn-go-local').addEventListener('click', () => {
+      ensureAudio();
+      renderLocalSlots('local-slots-container', false);
+      showScreen('screen-local-setup');
+    });
+
+    document.querySelectorAll('[data-back="menu"]').forEach(btn => {
+      btn.addEventListener('click', () => showScreen('screen-menu'));
+    });
+
+    document.getElementById('btn-create-room').addEventListener('click', startHostingRoom);
+    document.getElementById('btn-join-room').addEventListener('click', joinExistingRoom);
+    document.getElementById('btn-start-local').addEventListener('click', startLocalMatch);
+    document.getElementById('btn-start-online').addEventListener('click', startOnlineHostMatch);
+    document.getElementById('btn-leave-online').addEventListener('click', returnToMainMenu);
+
+    document.getElementById('btn-copy-pass').addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(currentRoomPass);
+        const st = document.getElementById('lobby-status');
+        st.className = 'status-msg ok';
+        st.textContent = 'Oda şifresi kopyalandı: ' + currentRoomPass;
+      } catch {
+        alert('Oda şifren: ' + currentRoomPass);
+      }
+    });
+
+    document.getElementById('btn-hud-players').addEventListener('click', () => {
+      if (mode !== 'local') return;
+      paused = true;
+      renderLocalSlots('live-slots-container', true);
+      document.getElementById('modal-live-slots').classList.add('active');
+    });
+
+    document.getElementById('btn-close-live-slots').addEventListener('click', () => {
+      document.getElementById('modal-live-slots').classList.remove('active');
+      paused = false;
+    });
+
+    document.getElementById('btn-hud-sound').addEventListener('click', (e) => {
+      soundEnabled = !soundEnabled;
+      e.target.textContent = soundEnabled ? '🔊' : '🔇';
+    });
+
+    document.getElementById('btn-hud-exit').addEventListener('click', returnToMainMenu);
+    document.getElementById('btn-over-menu').addEventListener('click', returnToMainMenu);
+
+    document.getElementById('btn-over-rematch').addEventListener('click', () => {
+      if (mode === 'local') startLocalMatch();
+      else if (mode === 'online-host') startOnlineHostMatch();
+    });
+
+    requestAnimationFrame(gameLoop);
+  })();
+  </script>
+</body>
+</html>
